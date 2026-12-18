@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Raup Shell Morphospace — W · D · T</title>
+<style>
+  :root {
+    --panel: rgba(17, 20, 27, 0.78);
+    --line: rgba(255, 255, 255, 0.09);
+    --text: #ece8e1;
+    --muted: #9aa0ab;
+    --accent: #e0a464;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 62% 8%, #171b23 0%, #0a0c11 46%, #040507 100%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+
+  .panel {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    width: 330px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 20px 20px 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.15) transparent;
+  }
+  .panel h1 {
+    margin: 0 0 3px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+  }
+  .panel h1 sup { font-size: 8px; color: var(--muted); margin-left: 2px; }
+  .sub {
+    margin: 0 0 16px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .sub b { color: var(--accent); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: inherit;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--line);
+    padding: 6px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+  }
+  .chip:hover { color: var(--text); background: rgba(255, 255, 255, 0.09); }
+  .chip.active {
+    color: #17130d;
+    background: var(--accent);
+    border-color: transparent;
+    font-weight: 600;
+  }
+
+  .row { margin-top: 18px; }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 5px;
+  }
+  .sym { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; }
+  .val {
+    font-size: 12px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .hint {
+    margin-top: 3px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 2px 0 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(224, 164, 100, 0.9), rgba(224, 164, 100, 0.25));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5.5px;
+    border-radius: 50%;
+    background: #f6efe4;
+    border: 2px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(224, 164, 100, 0.9), rgba(224, 164, 100, 0.25));
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #f6efe4;
+    border: 2px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  }
+  input[type="range"]:focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle input { accent-color: var(--accent); margin: 0; }
+  .ghost {
+    font: inherit;
+    font-size: 11px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 11px;
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+  }
+  .ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+
+  .note {
+    margin: 14px 0 0;
+    font-size: 10px;
+    line-height: 1.45;
+    color: rgba(154, 160, 171, 0.75);
+  }
+  .fallback {
+    margin: 12px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #e08b8b;
+  }
+
+  .viewport-note {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10.5px;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.32);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 560px) {
+    .panel {
+      top: 12px; left: 12px;
+      width: calc(100vw - 24px);
+      max-height: 48vh;
+    }
+    .viewport-note { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <main class="panel">
+    <h1>Raup shell morphospace<sup>1966</sup></h1>
+    <p class="sub"><b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell</p>
+
+    <div class="chips" id="presets">
+      <button class="chip active" data-preset="snail">Garden snail</button>
+      <button class="chip" data-preset="nautilus">Nautilus</button>
+      <button class="chip" data-preset="ammonite">Ammonite</button>
+      <button class="chip" data-preset="whelk">Whelk</button>
+      <button class="chip" data-preset="vermetid">Uncoiled</button>
+    </div>
+
+    <div class="row">
+      <div class="head"><span class="sym">W</span><span class="val" id="w-val">1.90</span></div>
+      <input id="w-range" type="range" min="1.02" max="3.20" step="0.01" value="1.90"
+             aria-label="Whorl expansion rate W" />
+      <div class="hint">whorl expansion per revolution</div>
+    </div>
+
+    <div class="row">
+      <div class="head"><span class="sym">D</span><span class="val" id="d-val">0.28</span></div>
+      <input id="d-range" type="range" min="0" max="0.90" step="0.01" value="0.28"
+             aria-label="Distance of generating curve from axis D" />
+      <div class="hint">distance of the aperture from the coiling axis</div>
+    </div>
+
+    <div class="row">
+      <div class="head"><span class="sym">T</span><span class="val" id="t-val">0.55</span></div>
+      <input id="t-range" type="range" min="0" max="2.00" step="0.01" value="0.55"
+             aria-label="Translation rate T" />
+      <div class="hint">rise per revolution (0 = flat spiral)</div>
+    </div>
+
+    <div class="foot">
+      <label class="toggle"><input id="spin" type="checkbox" checked /><span>Auto-rotate</span></label>
+      <button id="reset-view" class="ghost">Reset view</button>
+    </div>
+
+    <p class="note">
+      Surface swept by a circular aperture along a logarithmic helico-spiral.
+      Bivalve (clam) valves do not coil, so they lie outside this morphospace.
+    </p>
+    <p id="fallback" class="fallback" hidden>
+      Could not load Three.js from the CDN — check your internet connection and reload.
+    </p>
+  </main>
+
+  <div class="viewport-note">drag to orbit · scroll to zoom</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      if (!window.THREE || !THREE.OrbitControls) {
+        $('fallback').hidden = false;
+        return;
+      }
+
+      const state = { W: 1.90, D: 0.28, T: 0.55, turns: 6 };
+      let renderer, scene, camera, controls, mesh, rebuildQueued = false;
+
+      // ---- Geometry: Raup's three-parameter coiled-shell model ----
+      // Surface: aperture circle of radius a swept along a logarithmic spiral.
+      //   a(theta) = W^(theta / 2pi)
+      //   y0       = (1 + D) / (1 - D)           (axis distance factor)
+      //   centre   = a * y0 from the axis, at height T * a * y0
+      function buildGeometry(W, D, T, turns) {
+        const thetaSegments = Math.round(turns * 130);
+        const phiSegments = 56;
+        const y0 = (1 + D) / (1 - D);
+        const k = Math.log(W) / (2 * Math.PI);
+        const thetaMax = turns * 2 * Math.PI;
+
+        const vertexCount = (thetaSegments + 1) * phiSegments;
+        const positions = new Float32Array(vertexCount * 3);
+        const indices = new Uint32Array(thetaSegments * phiSegments * 6);
+
+        let p = 0;
+        for (let i = 0; i <= thetaSegments; i++) {
+          const theta = (thetaMax * i) / thetaSegments;
+          const a = Math.exp(k * theta);
+          const c = a * y0;
+          const zc = T * c;
+          const ct = Math.cos(theta);
+          const st = Math.sin(theta);
+
+          for (let j = 0; j < phiSegments; j++) {
+            const phi = (2 * Math.PI * j) / phiSegments;
+            const r = c + a * Math.cos(phi);
+            const y = zc + a * Math.sin(phi);
+            positions[p++] = r * ct;
+            positions[p++] = y;
+            positions[p++] = r * st;
+          }
+        }
+
+        let q = 0;
+        for (let i = 0; i < thetaSegments; i++) {
+          const row = i * phiSegments;
+          const next = (i + 1) * phiSegments;
+          for (let j = 0; j < phiSegments; j++) {
+            const j2 = (j + 1) % phiSegments;
+            const v00 = row + j, v01 = row + j2;
+            const v10 = next + j, v11 = next + j2;
+            indices[q++] = v00; indices[q++] = v01; indices[q++] = v10;
+            indices[q++] = v10; indices[q++] = v01; indices[q++] = v11;
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setIndex(new THREE.BufferAttribute(indices, 1));
+        geo.computeVertexNormals();
+
+        // Centre and normalise to a constant on-screen size.
+        geo.computeBoundingBox();
+        const centre = new THREE.Vector3();
+        geo.boundingBox.getCenter(centre);
+        geo.translate(-centre.x, -centre.y, -centre.z);
+        geo.computeBoundingSphere();
+        const s = 2 / geo.boundingSphere.radius;
+        geo.scale(s, s, s);
+        geo.computeBoundingSphere();
+        return geo;
+      }
+
+      function rebuild() {
+        const geo = buildGeometry(state.W, state.D, state.T, state.turns);
+        mesh.geometry.dispose();
+        mesh.geometry = geo;
+      }
+
+      function scheduleRebuild() {
+        if (rebuildQueued) return;
+        rebuildQueued = true;
+        requestAnimationFrame(() => {
+          rebuildQueued = false;
+          rebuild();
+        });
+      }
+
+      // ---- Scene ----
+      function init() {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        $('scene').appendChild(renderer.domElement);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(
+          42, window.innerWidth / window.innerHeight, 0.05, 200
+        );
+        camera.position.set(4.6, 3.0, 6.2);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.9;
+        controls.minDistance = 2.2;
+        controls.maxDistance = 16;
+
+        scene.add(new THREE.HemisphereLight(0xfff1dc, 0x141b2b, 0.65));
+
+        const key = new THREE.DirectionalLight(0xffe9cf, 1.35);
+        key.position.set(5, 8, 6);
+        scene.add(key);
+
+        const fill = new THREE.DirectionalLight(0x9fb6ff, 0.45);
+        fill.position.set(-7, -3, 4);
+        scene.add(fill);
+
+        const rim = new THREE.DirectionalLight(0xffd9b0, 0.5);
+        rim.position.set(-4, 6, -7);
+        scene.add(rim);
+
+        const material = new THREE.MeshPhysicalMaterial({
+          color: 0xf1e3d0,
+          roughness: 0.38,
+          metalness: 0.0,
+          clearcoat: 0.5,
+          clearcoatRoughness: 0.55,
+          side: THREE.DoubleSide,
+        });
+
+        mesh = new THREE.Mesh(buildGeometry(state.W, state.D, state.T, state.turns), material);
+        scene.add(mesh);
+
+        bindUI();
+        window.addEventListener('resize', onResize);
+        animate();
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      // ---- UI ----
+      function bindSlider(key, rangeId, outId, digits) {
+        const range = $(rangeId);
+        const out = $(outId);
+        out.textContent = state[key].toFixed(digits);
+        range.addEventListener('input', () => {
+          state[key] = parseFloat(range.value);
+          out.textContent = state[key].toFixed(digits);
+          markCustom();
+          scheduleRebuild();
+        });
+      }
+
+      function setParams(W, D, T) {
+        state.W = W; state.D = D; state.T = T;
+        $('w-range').value = W;
+        $('d-range').value = D;
+        $('t-range').value = T;
+        $('w-val').textContent = W.toFixed(2);
+        $('d-val').textContent = D.toFixed(2);
+        $('t-val').textContent = T.toFixed(2);
+        scheduleRebuild();
+      }
+
+      const presets = {
+        snail:    { W: 1.90, D: 0.28, T: 0.55 },
+        nautilus: { W: 2.90, D: 0.02, T: 0.00 },
+        ammonite: { W: 1.75, D: 0.05, T: 0.00 },
+        whelk:    { W: 2.45, D: 0.46, T: 1.10 },
+        vermetid: { W: 1.28, D: 0.86, T: 0.10 },
+      };
+
+      function markCustom() {
+        document.querySelectorAll('.chip').forEach((b) => b.classList.remove('active'));
+      }
+
+      function bindUI() {
+        bindSlider('W', 'w-range', 'w-val', 2);
+        bindSlider('D', 'd-range', 'd-val', 2);
+        bindSlider('T', 't-range', 't-val', 2);
+
+        document.querySelectorAll('.chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = presets[btn.dataset.preset];
+            if (!p) return;
+            setParams(p.W, p.D, p.T);
+            document.querySelectorAll('.chip').forEach((b) => {
+              b.classList.toggle('active', b === btn);
+            });
+          });
+        });
+
+        $('spin').addEventListener('change', (e) => {
+          controls.autoRotate = e.target.checked;
+        });
+
+        $('reset-view').addEventListener('click', () => {
+          camera.position.set(4.6, 3.0, 6.2);
+          controls.target.set(0, 0, 0);
+          controls.update();
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
