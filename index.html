@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
-<title>Raup Shell Morphospace — W · D · T</title>
+<title>Shell Morphospace — Coiled shells and clams</title>
 <style>
   :root {
     --panel: rgba(17, 20, 27, 0.78);
@@ -79,6 +79,33 @@
     border-color: transparent;
     font-weight: 600;
   }
+  .tabs {
+    display: flex;
+    gap: 5px;
+    margin: 0 0 14px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.2);
+  }
+  .tab {
+    flex: 1;
+    font: inherit;
+    font-size: 11px;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    color: #17130d;
+    background: var(--accent);
+    font-weight: 600;
+  }
+  .tab:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .control-set[hidden] { display: none; }
 
   .row { margin-top: 18px; }
   .head {
@@ -210,37 +237,83 @@
   <div id="scene"></div>
 
   <main class="panel">
-    <h1>Raup shell morphospace<sup>1966</sup></h1>
-    <p class="sub"><b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell</p>
+    <h1>Shell morphospace</h1>
+    <p class="sub" id="model-subtitle"><b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell</p>
 
-    <div class="chips" id="presets">
-      <button class="chip active" data-preset="snail">Garden snail</button>
-      <button class="chip" data-preset="nautilus">Nautilus</button>
-      <button class="chip" data-preset="ammonite">Ammonite</button>
-      <button class="chip" data-preset="whelk">Whelk</button>
-      <button class="chip" data-preset="vermetid">Uncoiled</button>
+    <div class="tabs" role="tablist" aria-label="Shell model">
+      <button class="tab" id="coiled-tab" role="tab" aria-selected="true"
+              aria-controls="coiled-panel" data-model="coiled">Raup 1966</button>
+      <button class="tab" id="clam-tab" role="tab" aria-selected="false"
+              aria-controls="clam-panel" data-model="clam" tabindex="-1">Stanley 1970</button>
     </div>
 
-    <div class="row">
-      <div class="head"><span class="sym">W</span><span class="val" id="w-val">1.90</span></div>
-      <input id="w-range" type="range" min="1.02" max="3.20" step="0.01" value="1.90"
-             aria-label="Whorl expansion rate W" />
-      <div class="hint">whorl expansion per revolution</div>
-    </div>
+    <section class="control-set" id="coiled-panel" role="tabpanel" aria-labelledby="coiled-tab">
+      <div class="chips" id="presets">
+        <button class="chip active" data-preset="snail">Garden snail</button>
+        <button class="chip" data-preset="nautilus">Nautilus</button>
+        <button class="chip" data-preset="ammonite">Ammonite</button>
+        <button class="chip" data-preset="whelk">Whelk</button>
+        <button class="chip" data-preset="vermetid">Uncoiled</button>
+      </div>
 
-    <div class="row">
-      <div class="head"><span class="sym">D</span><span class="val" id="d-val">0.28</span></div>
-      <input id="d-range" type="range" min="0" max="0.90" step="0.01" value="0.28"
-             aria-label="Distance of generating curve from axis D" />
-      <div class="hint">distance of the aperture from the coiling axis</div>
-    </div>
+      <div class="row">
+        <div class="head"><span class="sym">W</span><span class="val" id="w-val">1.90</span></div>
+        <input id="w-range" type="range" min="1.02" max="3.20" step="0.01" value="1.90"
+               aria-label="Whorl expansion rate W" />
+        <div class="hint">whorl expansion per revolution</div>
+      </div>
 
-    <div class="row">
-      <div class="head"><span class="sym">T</span><span class="val" id="t-val">0.55</span></div>
-      <input id="t-range" type="range" min="0" max="2.00" step="0.01" value="0.55"
-             aria-label="Translation rate T" />
-      <div class="hint">rise per revolution (0 = flat spiral)</div>
-    </div>
+      <div class="row">
+        <div class="head"><span class="sym">D</span><span class="val" id="d-val">0.28</span></div>
+        <input id="d-range" type="range" min="0" max="0.90" step="0.01" value="0.28"
+               aria-label="Distance of generating curve from axis D" />
+        <div class="hint">distance of the aperture from the coiling axis</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">T</span><span class="val" id="t-val">0.55</span></div>
+        <input id="t-range" type="range" min="0" max="2.00" step="0.01" value="0.55"
+               aria-label="Translation rate T" />
+        <div class="hint">rise per revolution (0 = flat spiral)</div>
+      </div>
+    </section>
+
+    <section class="control-set" id="clam-panel" role="tabpanel" aria-labelledby="clam-tab" hidden>
+      <div class="chips" id="clam-presets">
+        <button class="chip active" data-preset="round">Round</button>
+        <button class="chip" data-preset="cockle">Cockle-like</button>
+        <button class="chip" data-preset="mussel">Elongate</button>
+        <button class="chip" data-preset="scallop">Scallop-like</button>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">L</span><span class="val" id="clam-length-val">1.20</span></div>
+        <input id="clam-length-range" type="range" min="0.55" max="1.80" step="0.01" value="1.20"
+               aria-label="Clam shell length" />
+        <div class="hint">length along the hinge axis</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">H</span><span class="val" id="clam-height-val">0.90</span></div>
+        <input id="clam-height-range" type="range" min="0.45" max="1.40" step="0.01" value="0.90"
+               aria-label="Clam shell height" />
+        <div class="hint">height across the shell outline</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">I</span><span class="val" id="clam-inflation-val">0.55</span></div>
+        <input id="clam-inflation-range" type="range" min="0.12" max="1.00" step="0.01" value="0.55"
+               aria-label="Clam valve inflation" />
+        <div class="hint">convexity of each valve</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">R</span><span class="val" id="clam-ribs-val">0</span></div>
+        <input id="clam-ribs-range" type="range" min="0" max="24" step="1" value="0"
+               aria-label="Number of radial ribs" />
+        <div class="hint">radial ribs on both valves (0 = smooth)</div>
+      </div>
+    </section>
 
     <div class="foot">
       <label class="toggle"><input id="spin" type="checkbox" checked /><span>Auto-rotate</span></label>
@@ -248,8 +321,7 @@
     </div>
 
     <p class="note">
-      Surface swept by a circular aperture along a logarithmic helico-spiral.
-      Bivalve (clam) valves do not coil, so they lie outside this morphospace.
+      <span id="model-note">Surface swept by a circular aperture along a logarithmic helico-spiral.</span>
     </p>
     <p id="fallback" class="fallback" hidden>
       Could not load Three.js from the CDN — check your internet connection and reload.
@@ -270,7 +342,11 @@
         return;
       }
 
-      const state = { W: 1.90, D: 0.28, T: 0.55, turns: 6 };
+      const state = {
+        model: 'coiled',
+        W: 1.90, D: 0.28, T: 0.55, turns: 6,
+        clamLength: 1.20, clamHeight: 0.90, clamInflation: 0.55, clamRibs: 0,
+      };
       let renderer, scene, camera, controls, mesh, rebuildQueued = false;
 
       // ---- Geometry: Raup's three-parameter coiled-shell model ----
@@ -338,8 +414,62 @@
         return geo;
       }
 
+      function buildClamGeometry(length, height, inflation, ribs) {
+        const radialSegments = 36;
+        const angularSegments = 112;
+        const gap = 0.035;
+        const positions = [];
+        const indices = [];
+
+        for (const side of [-1, 1]) {
+          const vertexOffset = positions.length / 3;
+          for (let i = 0; i <= radialSegments; i++) {
+            const radius = i / radialSegments;
+            const dome = Math.sqrt(Math.max(0, 1 - radius * radius));
+            for (let j = 0; j < angularSegments; j++) {
+              const angle = (2 * Math.PI * j) / angularSegments;
+              const rib = ribs
+                ? 1 + 0.14 * Math.sin(2 * Math.PI * radius) * radius * Math.cos(ribs * angle)
+                : 1;
+              positions.push(
+                length * radius * Math.cos(angle),
+                side * (gap + inflation * dome * rib),
+                height * radius * Math.sin(angle)
+              );
+            }
+          }
+
+          for (let i = 0; i < radialSegments; i++) {
+            const row = vertexOffset + i * angularSegments;
+            const next = row + angularSegments;
+            for (let j = 0; j < angularSegments; j++) {
+              const j2 = (j + 1) % angularSegments;
+              const v00 = row + j, v01 = row + j2;
+              const v10 = next + j, v11 = next + j2;
+              indices.push(v00, v01, v10, v10, v01, v11);
+            }
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        geo.computeBoundingBox();
+        const centre = new THREE.Vector3();
+        geo.boundingBox.getCenter(centre);
+        geo.translate(-centre.x, -centre.y, -centre.z);
+        geo.computeBoundingSphere();
+        const scale = 2 / geo.boundingSphere.radius;
+        geo.scale(scale, scale, scale);
+        geo.computeBoundingSphere();
+        return geo;
+      }
+
       function rebuild() {
-        const geo = buildGeometry(state.W, state.D, state.T, state.turns);
+        const geo = state.model === 'clam'
+          ? buildClamGeometry(state.clamLength, state.clamHeight, state.clamInflation, state.clamRibs)
+          : buildGeometry(state.W, state.D, state.T, state.turns);
         mesh.geometry.dispose();
         mesh.geometry = geo;
       }
@@ -421,14 +551,14 @@
       }
 
       // ---- UI ----
-      function bindSlider(key, rangeId, outId, digits) {
+      function bindSlider(key, rangeId, outId, digits, model = 'coiled') {
         const range = $(rangeId);
         const out = $(outId);
         out.textContent = state[key].toFixed(digits);
         range.addEventListener('input', () => {
-          state[key] = parseFloat(range.value);
+          state[key] = digits === 0 ? parseInt(range.value, 10) : parseFloat(range.value);
           out.textContent = state[key].toFixed(digits);
-          markCustom();
+          markCustom(model);
           scheduleRebuild();
         });
       }
@@ -444,6 +574,22 @@
         scheduleRebuild();
       }
 
+      function setClamParams(length, height, inflation, ribs) {
+        state.clamLength = length;
+        state.clamHeight = height;
+        state.clamInflation = inflation;
+        state.clamRibs = ribs;
+        $('clam-length-range').value = length;
+        $('clam-height-range').value = height;
+        $('clam-inflation-range').value = inflation;
+        $('clam-ribs-range').value = ribs;
+        $('clam-length-val').textContent = length.toFixed(2);
+        $('clam-height-val').textContent = height.toFixed(2);
+        $('clam-inflation-val').textContent = inflation.toFixed(2);
+        $('clam-ribs-val').textContent = String(ribs);
+        scheduleRebuild();
+      }
+
       const presets = {
         snail:    { W: 1.90, D: 0.28, T: 0.55 },
         nautilus: { W: 2.90, D: 0.02, T: 0.00 },
@@ -452,23 +598,57 @@
         vermetid: { W: 1.28, D: 0.86, T: 0.10 },
       };
 
-      function markCustom() {
-        document.querySelectorAll('.chip').forEach((b) => b.classList.remove('active'));
+      const clamPresets = {
+        round:   { length: 1.20, height: 0.90, inflation: 0.55, ribs: 0 },
+        cockle:  { length: 1.00, height: 1.00, inflation: 0.68, ribs: 20 },
+        mussel:  { length: 1.55, height: 0.68, inflation: 0.42, ribs: 0 },
+        scallop: { length: 1.08, height: 1.08, inflation: 0.62, ribs: 16 },
+      };
+
+      function markCustom(model = 'coiled') {
+        const panel = $(model === 'clam' ? 'clam-panel' : 'coiled-panel');
+        panel.querySelectorAll('.chip').forEach((button) => button.classList.remove('active'));
       }
 
       function bindUI() {
         bindSlider('W', 'w-range', 'w-val', 2);
         bindSlider('D', 'd-range', 'd-val', 2);
         bindSlider('T', 't-range', 't-val', 2);
+        bindSlider('clamLength', 'clam-length-range', 'clam-length-val', 2, 'clam');
+        bindSlider('clamHeight', 'clam-height-range', 'clam-height-val', 2, 'clam');
+        bindSlider('clamInflation', 'clam-inflation-range', 'clam-inflation-val', 2, 'clam');
+        bindSlider('clamRibs', 'clam-ribs-range', 'clam-ribs-val', 0, 'clam');
 
         document.querySelectorAll('.chip').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const p = presets[btn.dataset.preset];
+            const model = btn.closest('.control-set').id === 'clam-panel' ? 'clam' : 'coiled';
+            const p = model === 'clam' ? clamPresets[btn.dataset.preset] : presets[btn.dataset.preset];
             if (!p) return;
-            setParams(p.W, p.D, p.T);
-            document.querySelectorAll('.chip').forEach((b) => {
-              b.classList.toggle('active', b === btn);
+            if (model === 'clam') setClamParams(p.length, p.height, p.inflation, p.ribs);
+            else setParams(p.W, p.D, p.T);
+            btn.closest('.chips').querySelectorAll('.chip').forEach((chip) => {
+              chip.classList.toggle('active', chip === btn);
             });
+          });
+        });
+
+        document.querySelectorAll('.tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            state.model = tab.dataset.model;
+            document.querySelectorAll('.tab').forEach((item) => {
+              const selected = item === tab;
+              item.setAttribute('aria-selected', String(selected));
+              item.tabIndex = selected ? 0 : -1;
+            });
+            $('coiled-panel').hidden = state.model !== 'coiled';
+            $('clam-panel').hidden = state.model !== 'clam';
+            $('model-subtitle').innerHTML = state.model === 'clam'
+              ? '<b>L</b> · <b>H</b> · <b>I</b> · <b>R</b> — two valves, one bivalve'
+              : '<b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell';
+            $('model-note').textContent = state.model === 'clam'
+              ? 'Stylized paired-valve model; proportions and ribs are illustrative, not a taxonomic reconstruction.'
+              : 'Surface swept by a circular aperture along a logarithmic helico-spiral.';
+            scheduleRebuild();
           });
         });
 
