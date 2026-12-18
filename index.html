@@ -243,6 +243,8 @@
     <div class="tabs" role="tablist" aria-label="Shell model">
       <button class="tab" id="coiled-tab" role="tab" aria-selected="true"
               aria-controls="coiled-panel" data-model="coiled">Raup 1966</button>
+      <button class="tab" id="ammonite-tab" role="tab" aria-selected="false"
+              aria-controls="ammonite-panel" data-model="ammonite" tabindex="-1">Raup 1967</button>
       <button class="tab" id="clam-tab" role="tab" aria-selected="false"
               aria-controls="clam-panel" data-model="clam" tabindex="-1">Stanley 1970</button>
     </div>
@@ -315,6 +317,57 @@
       </div>
     </section>
 
+    <section class="control-set" id="ammonite-panel" role="tabpanel" aria-labelledby="ammonite-tab" hidden>
+      <div class="chips" id="ammonite-presets">
+        <button class="chip active" data-preset="goniatite">Goniatite</button>
+        <button class="chip" data-preset="ceratite">Ceratite</button>
+        <button class="chip" data-preset="ammonite">Ammonite</button>
+        <button class="chip" data-preset="heteromorph">Heteromorph</button>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">W</span><span class="val" id="am-w-val">2.10</span></div>
+        <input id="am-w-range" type="range" min="1.02" max="3.20" step="0.01" value="2.10"
+               aria-label="Whorl expansion rate W" />
+        <div class="hint">whorl expansion per revolution</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">D</span><span class="val" id="am-d-val">0.28</span></div>
+        <input id="am-d-range" type="range" min="0" max="0.90" step="0.01" value="0.28"
+               aria-label="Distance of generating curve from axis D" />
+        <div class="hint">distance of the aperture from the coiling axis</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">T</span><span class="val" id="am-t-val">0.00</span></div>
+        <input id="am-t-range" type="range" min="0" max="2.00" step="0.01" value="0"
+               aria-label="Translation rate T" />
+        <div class="hint">rise per revolution (0 = planispiral)</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">Wh</span><span class="val" id="am-wh-val">1.00</span></div>
+        <input id="am-wh-range" type="range" min="0.30" max="1.10" step="0.01" value="1.00"
+               aria-label="Relative whorl height" />
+        <div class="hint">cross-section height in the coiling plane (1 = circular)</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">Ww</span><span class="val" id="am-ww-val">1.00</span></div>
+        <input id="am-ww-range" type="range" min="0.30" max="1.10" step="0.01" value="1.00"
+               aria-label="Relative whorl width" />
+        <div class="hint">cross-section width across the coiling plane (1 = circular)</div>
+      </div>
+
+      <div class="row">
+        <div class="head"><span class="sym">R</span><span class="val" id="am-ribs-val">0</span></div>
+        <input id="am-ribs-range" type="range" min="0" max="40" step="1" value="0"
+               aria-label="Ribs per whorl" />
+        <div class="hint">radial ribs per whorl (0 = smooth)</div>
+      </div>
+    </section>
+
     <div class="foot">
       <label class="toggle"><input id="spin" type="checkbox" checked /><span>Auto-rotate</span></label>
       <button id="reset-view" class="ghost">Reset view</button>
@@ -346,20 +399,24 @@
         model: 'coiled',
         W: 1.90, D: 0.28, T: 0.55, turns: 6,
         clamLength: 1.20, clamHeight: 0.90, clamInflation: 0.55, clamRibs: 0,
+        amW: 2.10, amD: 0.28, amT: 0, amWh: 1.00, amWw: 1.00, amRibs: 0,
       };
       let renderer, scene, camera, controls, mesh, rebuildQueued = false;
 
-      // ---- Geometry: Raup's three-parameter coiled-shell model ----
-      // Surface: aperture circle of radius a swept along a logarithmic spiral.
+      // ---- Geometry: Raup's coiled-shell model ----
+      // Surface: aperture ellipse swept along a logarithmic spiral.
       //   a(theta) = W^(theta / 2pi)
       //   y0       = (1 + D) / (1 - D)           (axis distance factor)
       //   centre   = a * y0 from the axis, at height T * a * y0
-      function buildGeometry(W, D, T, turns) {
+      //   wh, ww   = relative aperture height/width (1, 1 = circular)
+      //   ribs     = ribs per whorl, modulating aperture size along theta
+      function buildGeometry(W, D, T, turns, wh = 1, ww = 1, ribs = 0) {
         const thetaSegments = Math.round(turns * 130);
         const phiSegments = 56;
         const y0 = (1 + D) / (1 - D);
         const k = Math.log(W) / (2 * Math.PI);
         const thetaMax = turns * 2 * Math.PI;
+        const ribAmp = 0.055;
 
         const vertexCount = (thetaSegments + 1) * phiSegments;
         const positions = new Float32Array(vertexCount * 3);
@@ -369,6 +426,7 @@
         for (let i = 0; i <= thetaSegments; i++) {
           const theta = (thetaMax * i) / thetaSegments;
           const a = Math.exp(k * theta);
+          const rib = ribs ? 1 + ribAmp * Math.sin(ribs * theta) : 1;
           const c = a * y0;
           const zc = T * c;
           const ct = Math.cos(theta);
@@ -376,8 +434,8 @@
 
           for (let j = 0; j < phiSegments; j++) {
             const phi = (2 * Math.PI * j) / phiSegments;
-            const r = c + a * Math.cos(phi);
-            const y = zc + a * Math.sin(phi);
+            const r = c + a * wh * rib * Math.cos(phi);
+            const y = zc + a * ww * rib * Math.sin(phi);
             positions[p++] = r * ct;
             positions[p++] = y;
             positions[p++] = r * st;
@@ -467,9 +525,17 @@
       }
 
       function rebuild() {
-        const geo = state.model === 'clam'
-          ? buildClamGeometry(state.clamLength, state.clamHeight, state.clamInflation, state.clamRibs)
-          : buildGeometry(state.W, state.D, state.T, state.turns);
+        let geo;
+        if (state.model === 'clam') {
+          geo = buildClamGeometry(state.clamLength, state.clamHeight, state.clamInflation, state.clamRibs);
+        } else if (state.model === 'ammonite') {
+          geo = buildGeometry(
+            state.amW, state.amD, state.amT, state.turns,
+            state.amWh, state.amWw, state.amRibs
+          );
+        } else {
+          geo = buildGeometry(state.W, state.D, state.T, state.turns);
+        }
         mesh.geometry.dispose();
         mesh.geometry = geo;
       }
@@ -590,6 +656,28 @@
         scheduleRebuild();
       }
 
+      function setAmmoniteParams(W, D, T, wh, ww, ribs) {
+        state.amW = W;
+        state.amD = D;
+        state.amT = T;
+        state.amWh = wh;
+        state.amWw = ww;
+        state.amRibs = ribs;
+        $('am-w-range').value = W;
+        $('am-d-range').value = D;
+        $('am-t-range').value = T;
+        $('am-wh-range').value = wh;
+        $('am-ww-range').value = ww;
+        $('am-ribs-range').value = ribs;
+        $('am-w-val').textContent = W.toFixed(2);
+        $('am-d-val').textContent = D.toFixed(2);
+        $('am-t-val').textContent = T.toFixed(2);
+        $('am-wh-val').textContent = wh.toFixed(2);
+        $('am-ww-val').textContent = ww.toFixed(2);
+        $('am-ribs-val').textContent = String(ribs);
+        scheduleRebuild();
+      }
+
       const presets = {
         snail:    { W: 1.90, D: 0.28, T: 0.55 },
         nautilus: { W: 2.90, D: 0.02, T: 0.00 },
@@ -605,8 +693,21 @@
         scallop: { length: 1.08, height: 1.08, inflation: 0.62, ribs: 16 },
       };
 
+      const ammonitePresets = {
+        goniatite:   { W: 2.10, D: 0.28, T: 0.00, wh: 1.00, ww: 1.00, ribs: 0 },
+        ceratite:    { W: 2.00, D: 0.18, T: 0.00, wh: 0.95, ww: 0.75, ribs: 24 },
+        ammonite:    { W: 2.60, D: 0.06, T: 0.00, wh: 1.00, ww: 0.55, ribs: 32 },
+        heteromorph: { W: 1.35, D: 0.55, T: 0.70, wh: 0.90, ww: 0.90, ribs: 12 },
+      };
+
+      const panelIds = {
+        coiled: 'coiled-panel',
+        clam: 'clam-panel',
+        ammonite: 'ammonite-panel',
+      };
+
       function markCustom(model = 'coiled') {
-        const panel = $(model === 'clam' ? 'clam-panel' : 'coiled-panel');
+        const panel = $(panelIds[model] || panelIds.coiled);
         panel.querySelectorAll('.chip').forEach((button) => button.classList.remove('active'));
       }
 
@@ -618,13 +719,24 @@
         bindSlider('clamHeight', 'clam-height-range', 'clam-height-val', 2, 'clam');
         bindSlider('clamInflation', 'clam-inflation-range', 'clam-inflation-val', 2, 'clam');
         bindSlider('clamRibs', 'clam-ribs-range', 'clam-ribs-val', 0, 'clam');
+        bindSlider('amW', 'am-w-range', 'am-w-val', 2, 'ammonite');
+        bindSlider('amD', 'am-d-range', 'am-d-val', 2, 'ammonite');
+        bindSlider('amT', 'am-t-range', 'am-t-val', 2, 'ammonite');
+        bindSlider('amWh', 'am-wh-range', 'am-wh-val', 2, 'ammonite');
+        bindSlider('amWw', 'am-ww-range', 'am-ww-val', 2, 'ammonite');
+        bindSlider('amRibs', 'am-ribs-range', 'am-ribs-val', 0, 'ammonite');
 
         document.querySelectorAll('.chip').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const model = btn.closest('.control-set').id === 'clam-panel' ? 'clam' : 'coiled';
-            const p = model === 'clam' ? clamPresets[btn.dataset.preset] : presets[btn.dataset.preset];
+            const panelId = btn.closest('.control-set').id;
+            const model = panelId === 'clam-panel' ? 'clam'
+              : panelId === 'ammonite-panel' ? 'ammonite' : 'coiled';
+            const p = model === 'clam' ? clamPresets[btn.dataset.preset]
+              : model === 'ammonite' ? ammonitePresets[btn.dataset.preset]
+              : presets[btn.dataset.preset];
             if (!p) return;
             if (model === 'clam') setClamParams(p.length, p.height, p.inflation, p.ribs);
+            else if (model === 'ammonite') setAmmoniteParams(p.W, p.D, p.T, p.wh, p.ww, p.ribs);
             else setParams(p.W, p.D, p.T);
             btn.closest('.chips').querySelectorAll('.chip').forEach((chip) => {
               chip.classList.toggle('active', chip === btn);
@@ -642,12 +754,17 @@
             });
             $('coiled-panel').hidden = state.model !== 'coiled';
             $('clam-panel').hidden = state.model !== 'clam';
+            $('ammonite-panel').hidden = state.model !== 'ammonite';
             $('model-subtitle').innerHTML = state.model === 'clam'
               ? '<b>L</b> · <b>H</b> · <b>I</b> · <b>R</b> — two valves, one bivalve'
-              : '<b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell';
+              : state.model === 'ammonite'
+                ? '<b>W</b> · <b>D</b> · <b>T</b> · <b>Wh</b> · <b>Ww</b> — five numbers, one ammonite'
+                : '<b>W</b> · <b>D</b> · <b>T</b> — three numbers, one shell';
             $('model-note').textContent = state.model === 'clam'
               ? 'Stylized paired-valve model; proportions and ribs are illustrative, not a taxonomic reconstruction.'
-              : 'Surface swept by a circular aperture along a logarithmic helico-spiral.';
+              : state.model === 'ammonite'
+                ? 'Raup-style helico-spiral with an elliptical aperture; whorl height and width are relative (1 = circular).'
+                : 'Surface swept by a circular aperture along a logarithmic helico-spiral.';
             scheduleRebuild();
           });
         });
