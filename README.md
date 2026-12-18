@@ -6,8 +6,8 @@ scene; sliders and presets generate the geometry live in the browser.
 **Live demo:** <https://danlooo.github.io/shell-morphospace/>
 
 No build step, no dependencies to install — everything lives in
-[`index.html`](index.html). Three.js (r128) and OrbitControls load from a CDN at
-runtime, so an internet connection is required on first load.
+[`index.html`](index.html). Three.js (r128) and TrackballControls load from a CDN
+at runtime, so an internet connection is required on first load.
 
 ## Run
 
@@ -40,7 +40,7 @@ rhynchonellid, spiriferid, productid.
 
 ## Controls
 
-- Drag to orbit, scroll to zoom.
+- Drag to tumble freely, including over the poles; scroll or pinch to zoom.
 - Sliders rebuild the mesh on the next animation frame.
 - Auto-rotate toggle and **Reset view** apply to all models.
 - On phones the panel becomes a collapsible bottom sheet; tap the handle to hide

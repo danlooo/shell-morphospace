@@ -487,16 +487,16 @@
     </p>
   </main>
 
-  <div class="viewport-note">drag to orbit · scroll to zoom</div>
+  <div class="viewport-note">drag to rotate · scroll to zoom</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TrackballControls.js"></script>
   <script>
     (function () {
       'use strict';
 
       const $ = (id) => document.getElementById(id);
-      if (!window.THREE || !THREE.OrbitControls) {
+      if (!window.THREE || !THREE.TrackballControls) {
         $('fallback').hidden = false;
         return;
       }
@@ -509,7 +509,8 @@
         brachLength: 1.10, brachWidth: 1.00, brachPedic: 0.45, brachBrach: 0.40,
         brachFold: 0.06, brachRibs: 0,
       };
-      let renderer, scene, camera, controls, mesh, rebuildQueued = false;
+      let renderer, scene, camera, controls, mesh, clock;
+      let spin = true, rebuildQueued = false;
 
       function normaliseGeometry(geo) {
         // Centre and normalise to a constant on-screen size.
@@ -724,13 +725,17 @@
         );
         camera.position.set(4.6, 3.0, 6.2);
 
-        controls = new THREE.OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.06;
-        controls.autoRotate = true;
-        controls.autoRotateSpeed = 0.9;
+        // Trackball controls tumble freely, including over the poles.
+        controls = new THREE.TrackballControls(camera, renderer.domElement);
+        controls.rotateSpeed = 1.0;
+        controls.zoomSpeed = 1.1;
+        controls.panSpeed = 0.8;
+        controls.staticMoving = false;
+        controls.dynamicDampingFactor = 0.15;
         controls.minDistance = 2.2;
         controls.maxDistance = 16;
+        renderer.domElement.style.touchAction = 'none';
+        clock = new THREE.Clock();
 
         scene.add(new THREE.HemisphereLight(0xfff1dc, 0x141b2b, 0.65));
 
@@ -777,8 +782,19 @@
         animate();
       }
 
+      const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
       function animate() {
         requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        if (spin) {
+          // TrackballControls has no autoRotate, so yaw the whole rig.
+          const angle = 0.0942 * dt;
+          const offset = camera.position.clone().sub(controls.target);
+          offset.applyAxisAngle(WORLD_UP, angle);
+          camera.position.copy(controls.target).add(offset);
+          camera.up.applyAxisAngle(WORLD_UP, angle);
+        }
         controls.update();
         renderer.render(scene, camera);
       }
@@ -812,6 +828,7 @@
 
       function onResize() {
         renderer.setSize(window.innerWidth, window.innerHeight);
+        controls.handleResize();
         updateCameraProjection();
       }
 
@@ -1020,11 +1037,12 @@
         });
 
         $('spin').addEventListener('change', (e) => {
-          controls.autoRotate = e.target.checked;
+          spin = e.target.checked;
         });
 
         $('reset-view').addEventListener('click', () => {
           camera.position.set(4.6, 3.0, 6.2);
+          camera.up.set(0, 1, 0);
           controls.target.set(0, 0, 0);
           controls.update();
         });
