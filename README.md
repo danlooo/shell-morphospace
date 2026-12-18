@@ -43,6 +43,9 @@ rhynchonellid, spiriferid, productid.
 - Drag to orbit, scroll to zoom.
 - Sliders rebuild the mesh on the next animation frame.
 - Auto-rotate toggle and **Reset view** apply to all models.
+- On phones the panel becomes a collapsible bottom sheet; tap the handle to hide
+  or show it. The camera reframes so the shell stays centred in the visible
+  strip above the sheet.
 
 ## Scope and limitations
 
