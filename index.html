@@ -512,17 +512,140 @@
       let renderer, scene, camera, controls, mesh, clock;
       let spin = true, rebuildQueued = false;
 
-      function normaliseGeometry(geo) {
-        // Centre and normalise to a constant on-screen size.
+      function normaliseGeometry(geo, onAxis) {
+        // Normalise to a constant on-screen size.
         geo.computeBoundingBox();
         const centre = new THREE.Vector3();
         geo.boundingBox.getCenter(centre);
-        geo.translate(-centre.x, -centre.y, -centre.z);
-        geo.computeBoundingSphere();
-        const s = 2 / geo.boundingSphere.radius;
+        if (onAxis) {
+          // Coiled shells wind about the y axis. Keep that axis (x = z = 0)
+          // at the origin so the central hole stays centred on screen;
+          // only centre the shell vertically.
+          geo.translate(0, -centre.y, 0);
+        } else {
+          geo.translate(-centre.x, -centre.y, -centre.z);
+        }
+        geo.computeBoundingBox();
+        const box = geo.boundingBox;
+        let radius = 0;
+        for (const x of [box.min.x, box.max.x]) {
+          for (const y of [box.min.y, box.max.y]) {
+            for (const z of [box.min.z, box.max.z]) {
+              radius = Math.max(radius, Math.hypot(x, y, z));
+            }
+          }
+        }
+        const s = radius > 0 ? 2 / radius : 1;
         geo.scale(s, s, s);
         geo.computeBoundingSphere();
         return geo;
+      }
+
+      // ---- Procedural shell textures ----
+      // Dark grey, mottled stone/shell surface with fine growth striations.
+      // Returns a matching roughness map: dark patches are smoother, so the
+      // shell is glossy in places and matte in others.
+      function makeShellTextures() {
+        const size = 512;
+        const albedo = document.createElement('canvas');
+        albedo.width = albedo.height = size;
+        const rough = document.createElement('canvas');
+        rough.width = rough.height = size;
+        const actx = albedo.getContext('2d');
+        const rctx = rough.getContext('2d');
+        const aimg = actx.createImageData(size, size);
+        const rimg = rctx.createImageData(size, size);
+        const adata = aimg.data;
+        const rdata = rimg.data;
+
+        let seed = 20240517;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        // Smooth value noise for broad blotches.
+        const grid = 24;
+        const lattice = new Float32Array(grid * grid);
+        for (let i = 0; i < lattice.length; i++) lattice[i] = rand();
+        const at = (ix, iy) => lattice[
+          (((iy % grid) + grid) % grid) * grid + (((ix % grid) + grid) % grid)
+        ];
+        const noise2 = (x, y) => {
+          const gx = (x / size) * grid;
+          const gy = (y / size) * grid;
+          const x0 = Math.floor(gx), y0 = Math.floor(gy);
+          const fx = gx - x0, fy = gy - y0;
+          const sx = fx * fx * (3 - 2 * fx);
+          const sy = fy * fy * (3 - 2 * fy);
+          const a = at(x0, y0), b = at(x0 + 1, y0);
+          const c = at(x0, y0 + 1), d = at(x0 + 1, y0 + 1);
+          return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+        };
+
+        let p = 0;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const blotch = noise2(x, y) * 0.6 + noise2(x * 2.3, y * 2.3) * 0.4;
+            const grain = (rand() - 0.5) * 0.02;
+            // Fine growth striations: bands of constant u (vertical in UV space).
+            const stripe = Math.sin((x / size) * Math.PI * 2 * 36 + blotch * 6) * 0.012;
+            let v = 0.44 + (blotch - 0.5) * 0.14 + grain + stripe;
+            v = Math.max(0.22, Math.min(0.70, v));
+            // Dark grey with a faint warm tint.
+            adata[p] = Math.round(255 * Math.min(1, v * 1.03));
+            adata[p + 1] = Math.round(255 * v);
+            adata[p + 2] = Math.round(255 * Math.min(1, v * 0.97));
+            adata[p + 3] = 255;
+            // Roughness (linear): broad gloss/matte variation, plus a little
+            // grain so polished patches are not perfectly mirror-like.
+            const r = Math.max(0.16, Math.min(0.88,
+              0.20 + (1 - blotch) * 0.68 + (rand() - 0.5) * 0.05));
+            const rv = Math.round(255 * r);
+            rdata[p] = rv;
+            rdata[p + 1] = rv;
+            rdata[p + 2] = rv;
+            rdata[p + 3] = 255;
+            p += 4;
+          }
+        }
+        actx.putImageData(aimg, 0, 0);
+        rctx.putImageData(rimg, 0, 0);
+        return { albedo, rough };
+      }
+
+      // A simple sky with a bright sun in the upper-right, prefiltered for
+      // image-based reflections.
+      function makeSkyEnvironment(renderer) {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const sky = ctx.createLinearGradient(0, 0, 0, 512);
+        sky.addColorStop(0, '#b9c2cc');
+        sky.addColorStop(0.42, '#5b636d');
+        sky.addColorStop(0.52, '#23262b');
+        sky.addColorStop(1, '#08090b');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const sun = ctx.createRadialGradient(740, 100, 0, 740, 100, 160);
+        sun.addColorStop(0, 'rgba(255, 247, 228, 1)');
+        sun.addColorStop(0.08, 'rgba(255, 240, 205, 0.9)');
+        sun.addColorStop(0.35, 'rgba(255, 230, 190, 0.25)');
+        sun.addColorStop(1, 'rgba(255, 230, 190, 0)');
+        ctx.fillStyle = sun;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.encoding = THREE.sRGBEncoding;
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const env = pmrem.fromEquirectangular(tex).texture;
+        tex.dispose();
+        pmrem.dispose();
+        return env;
       }
 
       // ---- Geometry: Raup's coiled-shell model ----
@@ -577,11 +700,24 @@
           }
         }
 
+        // UVs: u follows the coil (one texture tile per whorl), v runs round
+        // the aperture.
+        const uvs = new Float32Array(vertexCount * 2);
+        let t = 0;
+        for (let i = 0; i <= thetaSegments; i++) {
+          const u = (thetaMax * i) / thetaSegments / (2 * Math.PI);
+          for (let j = 0; j < phiSegments; j++) {
+            uvs[t++] = u;
+            uvs[t++] = j / phiSegments;
+          }
+        }
+
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
         geo.setIndex(new THREE.BufferAttribute(indices, 1));
         geo.computeVertexNormals();
-        return normaliseGeometry(geo);
+        return normaliseGeometry(geo, true);
       }
 
       function buildClamGeometry(length, height, inflation, ribs) {
@@ -589,6 +725,7 @@
         const angularSegments = 112;
         const gap = 0.035;
         const positions = [];
+        const uvs = [];
         const indices = [];
 
         for (const side of [-1, 1]) {
@@ -606,6 +743,7 @@
                 side * (gap + inflation * dome * rib),
                 height * radius * Math.sin(angle)
               );
+              uvs.push(j / angularSegments, i / radialSegments);
             }
           }
 
@@ -623,6 +761,7 @@
 
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
         geo.setIndex(indices);
         geo.computeVertexNormals();
         return normaliseGeometry(geo);
@@ -637,6 +776,7 @@
         const angularSegments = 120;
         const gap = 0.018;
         const positions = [];
+        const uvs = [];
         const indices = [];
 
         for (const side of [-1, 1]) {
@@ -657,6 +797,7 @@
                 side * (gap + depth * dome * costella) + foldTerm,
                 width * r * Math.sin(angle)
               );
+              uvs.push(j / angularSegments, i / radialSegments);
             }
           }
 
@@ -674,6 +815,7 @@
 
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
         geo.setIndex(indices);
         geo.computeVertexNormals();
         return normaliseGeometry(geo);
@@ -720,6 +862,7 @@
         $('scene').appendChild(renderer.domElement);
 
         scene = new THREE.Scene();
+        scene.environment = makeSkyEnvironment(renderer);
         camera = new THREE.PerspectiveCamera(
           42, window.innerWidth / window.innerHeight, 0.05, 200
         );
@@ -734,29 +877,45 @@
         controls.dynamicDampingFactor = 0.15;
         controls.minDistance = 2.2;
         controls.maxDistance = 16;
+        controls.noPan = true;
         renderer.domElement.style.touchAction = 'none';
         clock = new THREE.Clock();
 
-        scene.add(new THREE.HemisphereLight(0xfff1dc, 0x141b2b, 0.65));
+        // A fixed sun from the upper right, plus enough ambient to read the
+        // shadow side. The sun never moves with the camera.
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
 
-        const key = new THREE.DirectionalLight(0xffe9cf, 1.35);
-        key.position.set(5, 8, 6);
-        scene.add(key);
+        const sunLight = new THREE.DirectionalLight(0xfff1da, 2.0);
+        sunLight.position.set(8, 10, 5);
+        scene.add(sunLight);
 
-        const fill = new THREE.DirectionalLight(0x9fb6ff, 0.45);
-        fill.position.set(-7, -3, 4);
+        const fill = new THREE.DirectionalLight(0xb9c7de, 0.3);
+        fill.position.set(-7, -3, -5);
         scene.add(fill);
 
-        const rim = new THREE.DirectionalLight(0xffd9b0, 0.5);
-        rim.position.set(-4, 6, -7);
-        scene.add(rim);
+        const textures = makeShellTextures();
+        const shellTexture = new THREE.CanvasTexture(textures.albedo);
+        shellTexture.wrapS = shellTexture.wrapT = THREE.MirroredRepeatWrapping;
+        shellTexture.repeat.set(2, 2);
+        shellTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        shellTexture.encoding = THREE.sRGBEncoding;
+
+        const roughnessTexture = new THREE.CanvasTexture(textures.rough);
+        roughnessTexture.wrapS = roughnessTexture.wrapT = THREE.MirroredRepeatWrapping;
+        roughnessTexture.repeat.set(2, 2);
+        roughnessTexture.anisotropy = shellTexture.anisotropy;
 
         const material = new THREE.MeshPhysicalMaterial({
-          color: 0xf1e3d0,
-          roughness: 0.38,
+          color: 0xffffff,
+          map: shellTexture,
+          bumpMap: shellTexture,
+          bumpScale: 0.015,
+          roughnessMap: roughnessTexture,
+          roughness: 1.0,
           metalness: 0.0,
-          clearcoat: 0.5,
-          clearcoatRoughness: 0.55,
+          clearcoat: 0.4,
+          clearcoatRoughness: 0.2,
+          envMapIntensity: 0.9,
           side: THREE.DoubleSide,
         });
 
@@ -782,18 +941,13 @@
         animate();
       }
 
-      const WORLD_UP = new THREE.Vector3(0, 1, 0);
-
       function animate() {
         requestAnimationFrame(animate);
         const dt = Math.min(clock.getDelta(), 0.05);
         if (spin) {
-          // TrackballControls has no autoRotate, so yaw the whole rig.
-          const angle = 0.0942 * dt;
-          const offset = camera.position.clone().sub(controls.target);
-          offset.applyAxisAngle(WORLD_UP, angle);
-          camera.position.copy(controls.target).add(offset);
-          camera.up.applyAxisAngle(WORLD_UP, angle);
+          // Turn the shell on a turntable instead of orbiting the camera, so
+          // the fixed sun (and the reflections it casts) stay put on screen.
+          mesh.rotation.y += 0.3 * dt;
         }
         controls.update();
         renderer.render(scene, camera);
